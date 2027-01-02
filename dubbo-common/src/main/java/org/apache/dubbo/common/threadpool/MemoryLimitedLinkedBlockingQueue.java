@@ -208,7 +208,13 @@ public class MemoryLimitedLinkedBlockingQueue<E> extends LinkedBlockingQueue<E> 
                 final E e = lastReturned;
                 lastReturned = null;
                 canRemove = false;
-                MemoryLimitedLinkedBlockingQueue.this.remove(e);
+                final int occurrences = countIdentity(e);
+                if (occurrences > 0) {
+                    delegate.remove();
+                    if (countIdentity(e) < occurrences) {
+                        memoryLimiter.release(e);
+                    }
+                }
             }
 
             @Override
@@ -219,6 +225,17 @@ public class MemoryLimitedLinkedBlockingQueue<E> extends LinkedBlockingQueue<E> 
                 }
             }
         };
+    }
+
+    private int countIdentity(E element) {
+        int count = 0;
+        final Iterator<E> iterator = super.iterator();
+        while (iterator.hasNext()) {
+            if (iterator.next() == element) {
+                count++;
+            }
+        }
+        return count;
     }
 
     @Override

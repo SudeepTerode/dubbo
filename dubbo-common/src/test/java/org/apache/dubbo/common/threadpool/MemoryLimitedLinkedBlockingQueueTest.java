@@ -217,6 +217,52 @@ class MemoryLimitedLinkedBlockingQueueTest {
     }
 
     @Test
+    void testIteratorRemoveRemovesLastReturnedElementWhenEqualElementsExist() {
+        final Instrumentation instrumentation = instrumentation();
+        final String first = new String("duplicate");
+        final String second = new String("duplicate");
+        assertEquals(first, second);
+        final long objectSize = instrumentation.getObjectSize(first);
+        MemoryLimitedLinkedBlockingQueue<String> queue =
+                new MemoryLimitedLinkedBlockingQueue<>(objectSize * 3 + 1, instrumentation);
+        assertTrue(queue.offer(first));
+        assertTrue(queue.offer(second));
+        assertEquals(objectSize * 2, queue.getCurrentMemory());
+
+        java.util.Iterator<String> it = queue.iterator();
+        assertSame(first, it.next());
+        assertSame(second, it.next());
+        it.remove();
+
+        assertEquals(objectSize, queue.getCurrentMemory());
+        assertEquals(1, queue.size());
+        assertSame(first, queue.peek());
+    }
+
+    @Test
+    void testIteratorRemoveAfterPollWithDuplicateReference() {
+        final Instrumentation instrumentation = instrumentation();
+        Object value = new Object();
+        final long objectSize = instrumentation.getObjectSize(value);
+        MemoryLimitedLinkedBlockingQueue<Object> queue =
+                new MemoryLimitedLinkedBlockingQueue<>(objectSize * 3 + 1, instrumentation);
+        assertTrue(queue.offer(value));
+        assertTrue(queue.offer(value));
+        assertEquals(objectSize * 2, queue.getCurrentMemory());
+
+        java.util.Iterator<Object> it = queue.iterator();
+        assertSame(value, it.next());
+        assertSame(value, queue.poll());
+        assertEquals(objectSize, queue.getCurrentMemory());
+
+        it.remove();
+
+        assertEquals(objectSize, queue.getCurrentMemory());
+        assertEquals(1, queue.size());
+        assertSame(value, queue.peek());
+    }
+
+    @Test
     void testBulkRemovalsReleaseMemory() {
         final Instrumentation instrumentation = instrumentation();
         Object first = new Object();
